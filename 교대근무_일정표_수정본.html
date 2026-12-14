@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172033">
+<title>교대근무·휴무 날짜 계산기</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#687386;--line:#e4e8ef;--blue:#2864c5;--red:#c34b4b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;padding:20px 13px}
+main{max-width:580px;margin:auto}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:13px 0;box-shadow:0 5px 20px #18233a0a}
+h1{font-size:22px;margin:3px 0 7px}p{color:var(--muted);line-height:1.5;margin:6px 0}
+label{display:block;font-weight:650;margin-bottom:9px}input,button{font:inherit}input[type=date]{width:100%;padding:12px;border:1px solid #cbd3df;border-radius:12px;background:white;color:var(--ink);font-size:17px}
+.result{padding:16px;border-radius:14px;background:#f6f8fb;margin-top:14px}.selected-events-preview{margin-top:9px;font-size:13px;line-height:1.55}.selected-events-preview:empty{display:none}.preview-title{font-weight:700;margin-bottom:3px}.preview-event{padding:2px 0;color:#394b69;overflow-wrap:anywhere}.small{font-size:13px;color:var(--muted)}
+.shift{font-size:28px;font-weight:800;margin:3px 0}.time{font-size:16px;font-weight:650}.off{color:var(--red)!important}
+.y{color:#b66a00}.h{color:#2864c5}.j{color:#19804a}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}
+button{border:0;border-radius:11px;padding:10px 13px;background:#e9edf4;color:var(--ink);font-weight:650;cursor:pointer}
+.monthhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.monthhead strong{font-size:18px}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.weekday{text-align:center;font-size:12px;color:var(--muted);padding:5px 0}
+.day{min-height:58px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:5px 2px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.day.empty{visibility:hidden}.day.selected{outline:2px solid #263b5e;border-color:#263b5e}.day.today{background:#f0f5ff}
+.num{font-size:14px;font-weight:700}.tag{font-size:10px;line-height:1.15;color:#fff;border-radius:5px;padding:2px 4px;white-space:nowrap}
+.tag.y{background:#b66a00}.tag.h{background:#2864c5}.tag.j{background:#19804a}.tag.offtag{background:#c34b4b}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+input[type=text],input[type=time],select{width:100%;padding:11px;border:1px solid #cbd3df;border-radius:11px;background:#fff;color:var(--ink);font:inherit}
+.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:end}.formactions{display:flex;gap:6px}.formactions button{flex:1}
+.event-list{margin-top:12px}.event-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.event-name{font-weight:650;overflow-wrap:anywhere}.event-time{font-size:12px;color:var(--muted);margin-left:6px}.event-actions{display:flex;gap:5px;flex-shrink:0}.event-actions button{padding:7px 9px;font-size:12px}
+.day .event-mark{font-size:9px;color:#394b69;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day .tag{margin-top:1px}
+@media(max-width:390px){.formrow{grid-template-columns:1fr}.formactions{min-height:42px}}
+</style>
+</head>
+<body>
+<main>
+<h1>교대근무 · 휴무 계산기</h1>
+<p>날짜를 선택하거나 달력에서 날짜를 누르면 근무조와 휴무 여부를 확인할 수 있어요.</p>
+
+<section class="card">
+  <label for="day">날짜 선택</label>
+  <input id="day" type="date" value="2026-12-13">
+  <div class="result" aria-live="polite">
+    <div class="small">선택한 날짜</div>
+    <div id="status" class="shift y">야근조</div>
+    <div id="time" class="time">23:00 ~ 다음 날 07:00</div>
+    <p id="week" class="small"></p>
+    <div id="selectedEventsPreview" class="selected-events-preview" aria-live="polite"></div>
+  </div>
+  <div class="actions">
+    <button id="today">오늘</button>
+    <button id="base">근무 기준일</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="monthhead">
+    <button id="prev" aria-label="이전 달">‹</button>
+    <strong id="month"></strong>
+    <button id="next" aria-label="다음 달">›</button>
+  </div>
+  <div class="calendar" id="calendar"></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#b66a00"></i>야근</span>
+    <span><i class="dot" style="background:#2864c5"></i>후근</span>
+    <span><i class="dot" style="background:#19804a"></i>조근</span>
+    <span><i class="dot" style="background:#c34b4b"></i>휴무</span>
+  </div>
+</section>
+
+
+
+<section class="card" id="scheduleCard">
+  <strong>개인 일정</strong>
+  <p class="small" id="scheduleDate"></p>
+  <form id="scheduleForm">
+    <label for="eventTitle">일정 이름</label>
+    <input id="eventTitle" type="text" maxlength="60" placeholder="예: 병원 예약" required>
+    <div class="formrow">
+      <div>
+        <label for="eventTime">시간</label>
+        <input id="eventTime" type="time">
+      </div>
+      <div class="formactions">
+        <button type="submit" id="saveEvent">일정 추가</button>
+        <button type="button" id="cancelEdit" hidden>취소</button>
+      </div>
+    </div>
+  </form>
+  <div id="eventList" class="event-list"></div>
+  <p class="small">일정은 이 브라우저에 자동 저장돼요.</p>
+</section>
+
+<section class="card">
+  <strong>설정된 기준</strong>
+  <div class="row"><span>근무조 기준</span><strong>2026.12.13 일요일 = 야근</strong></div>
+  <div class="row"><span>야근</span><strong>23:00 ~ 다음 날 07:00</strong></div>
+  <div class="row"><span>후근</span><strong>15:00 ~ 23:00</strong></div>
+  <div class="row"><span>조근</span><strong>07:00 ~ 15:00</strong></div>
+  <p class="small">휴무 기준: 2026.12.08 화요일부터 5주 주기로 화요일 하루 → 다음 주 수요일 하루 → 다음 주 목·금요일 → 다음 주 토·일·월요일 → 그다음 주는 휴무 없음 순서로 반복됩니다. 즉 토·일·월 휴무 다음 주 화요일은 휴무가 아니고, 그다음 주 화요일에 다시 휴무입니다.</p>
+</section>
+<section class="card">
+  <strong>휴무 순번 설정</strong>
+  <p class="small">같은 휴무 주기를 사용하는 사람끼리 시작 순번만 다르게 설정하면 돼요. 선택한 설정은 이 기기에 저장됩니다.</p>
+  <label for="offRotation" style="margin-top:12px">내 휴무 순번</label>
+  <select id="offRotation">
+    <option value="0">1번 · 화요일 휴무 주</option>
+    <option value="1">2번 · 수요일 휴무 주</option>
+    <option value="2">3번 · 목·금요일 휴무 주</option>
+    <option value="3">4번 · 토·일·월요일 휴무 주</option>
+    <option value="4">5번 · 휴무 없는 주</option>
+  </select>
+  <p class="small" id="rotationHelp">1번은 2026.12.08 주간부터 화요일 휴무로 시작합니다.</p>
+</section>
+</main>
+<script>
+const SHIFT_BASE=Date.UTC(2026,11,13); // Sunday, 야근조
+const OFF_BASE=Date.UTC(2026,11,8);   // Tuesday, 첫 휴무 주간
+const DAY=86400000;
+const shifts=[
+ {name:"야근조",time:"23:00 ~ 다음 날 07:00",cls:"y"},
+ {name:"후근조",time:"15:00 ~ 23:00",cls:"h"},
+ {name:"조근조",time:"07:00 ~ 15:00",cls:"j"}
+];
+const input=document.getElementById("day");
+const EVENTS_KEY="shiftCalendarEvents_v1";
+const ROTATION_KEY="shiftCalendarOffRotation_v1";
+const rotationInput=document.getElementById("offRotation");
+let offRotation=loadRotation();
+rotationInput.value=String(offRotation);
+let events=loadEvents(), editingId=null;
+function loadEvents(){try{return JSON.parse(localStorage.getItem(EVENTS_KEY)||"[]")}catch{return []}}
+function loadRotation(){try{const n=Number(localStorage.getItem(ROTATION_KEY)||0);return Number.isInteger(n)&&n>=0&&n<=4?n:0}catch{return 0}}
+function saveRotation(){offRotation=Number(rotationInput.value);try{localStorage.setItem(ROTATION_KEY,String(offRotation))}catch{};document.getElementById("rotationHelp").textContent=`${offRotation+1}번 순번으로 설정됐어요. 달력의 휴무 표시가 자동으로 바뀝니다.`;updateDetails()}
+function saveEvents(){localStorage.setItem(EVENTS_KEY,JSON.stringify(events))}
+function eventsOn(key){return events.filter(x=>x.date===key).sort((a,b)=>(a.time||"").localeCompare(b.time||""))}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[ch]))}
+function renderEvents(){
+ const key=input.value;
+ document.getElementById("scheduleDate").textContent=key.replaceAll("-",".")+" 일정";
+ const list=document.getElementById("eventList");list.innerHTML="";
+ const todays=eventsOn(key);
+ const preview=document.getElementById("selectedEventsPreview");
+ if(todays.length){
+  preview.innerHTML='<div class="preview-title">이날 일정</div>'+todays.map(ev=>`<div class="preview-event">${ev.time?ev.time+' · ':''}${escapeHtml(ev.title)}</div>`).join('');
+ }else{
+  preview.innerHTML='<div class="preview-title">이날 일정</div><div class="small">등록된 일정이 없어요.</div>';
+ }
+ if(!todays.length){list.innerHTML='<p class="small">등록된 일정이 없어요.</p>';return}
+ todays.forEach(ev=>{
+  const item=document.createElement("div");item.className="event-item";
+  const info=document.createElement("div");
+  const name=document.createElement("span");name.className="event-name";name.textContent=ev.title;info.append(name);
+  if(ev.time){const time=document.createElement("span");time.className="event-time";time.textContent=ev.time;info.append(time)}
+  const actions=document.createElement("div");actions.className="event-actions";
+  const edit=document.createElement("button");edit.type="button";edit.textContent="수정";edit.addEventListener("click",()=>{editingId=ev.id;document.getElementById("eventTitle").value=ev.title;document.getElementById("eventTime").value=ev.time||"";document.getElementById("saveEvent").textContent="수정 저장";document.getElementById("cancelEdit").hidden=false;document.getElementById("eventTitle").focus()});
+  const del=document.createElement("button");del.type="button";del.textContent="삭제";del.addEventListener("click",()=>{if(confirm("이 일정을 삭제할까요?")){events=events.filter(x=>x.id!==ev.id);saveEvents();renderEvents();renderCalendar()}});
+  actions.append(edit,del);item.append(info,actions);list.append(item);
+ });
+}
+function resetEventForm(){editingId=null;document.getElementById("scheduleForm").reset();document.getElementById("saveEvent").textContent="일정 추가";document.getElementById("cancelEdit").hidden=true}
+document.getElementById("scheduleForm").addEventListener("submit",e=>{
+ e.preventDefault();const title=document.getElementById("eventTitle").value.trim();if(!title)return;
+ const time=document.getElementById("eventTime").value;
+ if(editingId){const ev=events.find(x=>x.id===editingId);if(ev){ev.title=title;ev.time=time}}
+ else events.push({id:String(Date.now())+Math.random().toString(16).slice(2),date:input.value,title,time});
+ saveEvents();resetEventForm();renderEvents();renderCalendar();
+});
+document.getElementById("cancelEdit").addEventListener("click",resetEventForm);
+let view=new Date(Date.UTC(2026,11,1));
+const pad=n=>String(n).padStart(2,"0");
+const stamp=(y,m,d)=>Date.UTC(y,m,d);
+function parse(s){const [y,m,d]=s.split("-").map(Number);return stamp(y,m-1,d)}
+function dateStr(ms){const d=new Date(ms);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+function pretty(ms){const d=new Date(ms);return `${d.getUTCFullYear()}.${pad(d.getUTCMonth()+1)}.${pad(d.getUTCDate())}`}
+function shiftFor(ms){const weeks=Math.floor((ms-SHIFT_BASE)/(7*DAY));return shifts[((weeks%3)+3)%3]}
+function isOff(ms){
+ const days=Math.floor((ms-OFF_BASE)/DAY);
+ if(days<0)return false;
+ const week=Math.floor(days/7), dow=new Date(ms).getUTCDay();
+ const pattern=[[2],[3],[4,5],[6,0,1],[]];
+ return pattern[(week+offRotation)%5].includes(dow);
+}
+function updateDetails(){
+ if(!input.value)return;
+ const ms=parse(input.value), s=shiftFor(ms), off=isOff(ms);
+ const status=document.getElementById("status"), time=document.getElementById("time");
+ status.textContent=off?"휴무":s.name;
+ status.className="shift "+(off?"off":s.cls);
+ time.textContent=off?"근무 없음":s.time;
+ const start=ms-new Date(ms).getUTCDay()*DAY,end=start+6*DAY;
+ document.getElementById("week").textContent=`해당 주간: ${pretty(start)} ~ ${pretty(end)}`;
+ resetEventForm();renderEvents();renderCalendar();
+}
+function renderCalendar(){
+ const y=view.getUTCFullYear(),m=view.getUTCMonth();
+ document.getElementById("month").textContent=`${y}년 ${m+1}월`;
+ const cal=document.getElementById("calendar");cal.innerHTML="";
+ ["일","월","화","수","목","금","토"].forEach(w=>{const e=document.createElement("div");e.className="weekday";e.textContent=w;cal.append(e)});
+ const first=new Date(stamp(y,m,1)).getUTCDay(),count=new Date(stamp(y,m+1,0)).getUTCDate();
+ for(let i=0;i<first;i++){const e=document.createElement("div");e.className="day empty";cal.append(e)}
+ const selected=input.value;
+ const now=new Date(),today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+ for(let d=1;d<=count;d++){
+  const ms=stamp(y,m,d),key=dateStr(ms),off=isOff(ms),s=shiftFor(ms);
+  const e=document.createElement("button");e.className="day"+(key===selected?" selected":"")+(key===today?" today":"");
+  const n=document.createElement("span");n.className="num";n.textContent=d;e.append(n);
+  const tag=document.createElement("span");tag.className="tag "+(off?"offtag":s.cls);tag.textContent=off?"휴무":(s.name==="조근조"?"조근":s.name.replace("조",""));
+  e.append(tag);
+  const dayEvents=eventsOn(key);
+  if(dayEvents.length){const mark=document.createElement("span");mark.className="event-mark";mark.textContent=`일정 ${dayEvents.length}개`;e.append(mark)}
+  e.addEventListener("click",()=>{input.value=key;updateDetails()});cal.append(e);
+ }
+}
+rotationInput.addEventListener("change",saveRotation);
+input.addEventListener("change",()=>{if(input.value){const ms=parse(input.value);view=new Date(stamp(new Date(ms).getUTCFullYear(),new Date(ms).getUTCMonth(),1));updateDetails()}});
+document.getElementById("prev").addEventListener("click",()=>{view=new Date(stamp(view.getUTCFullYear(),view.getUTCMonth()-1,1));renderCalendar()});
+document.getElementById("next").addEventListener("click",()=>{view=new Date(stamp(view.getUTCFullYear(),view.getUTCMonth()+1,1));renderCalendar()});
+document.getElementById("today").addEventListener("click",()=>{const d=new Date();input.value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;view=new Date(stamp(d.getFullYear(),d.getMonth(),1));updateDetails()});
+document.getElementById("base").addEventListener("click",()=>{input.value="2026-12-13";view=new Date(stamp(2026,11,1));updateDetails()});
+updateDetails();
+</script>
+</body>
+</html>
