@@ -221,6 +221,9 @@ document.getElementById("prev").addEventListener("click",()=>{view=new Date(stam
 document.getElementById("next").addEventListener("click",()=>{view=new Date(stamp(view.getUTCFullYear(),view.getUTCMonth()+1,1));renderCalendar()});
 document.getElementById("today").addEventListener("click",()=>{const d=new Date();input.value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;view=new Date(stamp(d.getFullYear(),d.getMonth(),1));updateDetails()});
 document.getElementById("base").addEventListener("click",()=>{input.value="2026-12-13";view=new Date(stamp(2026,11,1));updateDetails()});
+const initialToday = new Date();
+input.value = `${initialToday.getFullYear()}-${pad(initialToday.getMonth()+1)}-${pad(initialToday.getDate())}`;
+view = new Date(stamp(initialToday.getFullYear(), initialToday.getMonth(), 1));
 updateDetails();
 </script>
 </body>
